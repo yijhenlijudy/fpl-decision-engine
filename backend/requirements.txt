@@ -1,0 +1,8 @@
+fastapi==0.125.0
+uvicorn[standard]==0.38.0
+sqlalchemy==2.0.45
+httpx==0.28.1
+pydantic==2.12.5
+pydantic-settings==2.12.0
+python-dotenv==1.0.1
+openai>=1.100.0,<2.0.0
