@@ -1,11 +1,19 @@
-backend/.env
-frontend/.env.local
+# Python
 backend/.venv/
-frontend/node_modules/
-frontend/.next/
-frontend/.next.bak-*/
-backend/data/*.db
 __pycache__/
 *.pyc
+
+# Env files
+backend/.env
+frontend/.env.local
+
+# Node
+frontend/node_modules/
+frontend/.next/
+
+# Local database / logs
+backend/data/*.db
 *.log
+
+# OS
 .DS_Store
