@@ -55,9 +55,15 @@ def generate_transfer_drafts(
 
     current_set = set(current_squad_ids)
     transferable_out = [pid for pid in current_squad_ids if pid not in locked_player_ids and pid in player_views]
+    # Excluded players already in the squad must be sold in every draft.
+    must_sell = set(owned_excluded_player_ids(current_squad_ids, excluded_player_ids))
+    if len(must_sell) > transfer_count:
+        return []
     drafts: list[TransferDraft] = []
 
     if transfer_count == 1:
+        if must_sell:
+            transferable_out = [pid for pid in transferable_out if pid in must_sell]
         for out_id in transferable_out:
             out_player = player_views[out_id]
             for in_player in position_pool.get(out_player.position, []):
@@ -69,6 +75,8 @@ def generate_transfer_drafts(
                 drafts.append(TransferDraft(transfers=[(out_id, in_player.player_id)], estimated_gain=round(gain, 4)))
     else:
         for out_a, out_b in combinations(transferable_out, 2):
+            if not must_sell.issubset({out_a, out_b}):
+                continue
             out_a_player = player_views[out_a]
             out_b_player = player_views[out_b]
             in_pool_a = position_pool.get(out_a_player.position, [])
@@ -102,6 +110,10 @@ def generate_transfer_drafts(
 
     drafts.sort(key=lambda item: item.estimated_gain, reverse=True)
     return drafts[:max_plans]
+
+
+def owned_excluded_player_ids(current_squad_ids: list[int], excluded_player_ids: set[int]) -> list[int]:
+    return [pid for pid in current_squad_ids if pid in excluded_player_ids]
 
 
 def apply_transfers_to_squad(current_squad_ids: list[int], transfers: list[tuple[int, int]]) -> list[int]:
