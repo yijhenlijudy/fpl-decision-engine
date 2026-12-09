@@ -28,6 +28,7 @@ from app.services.transfer_generator import (
     apply_transfers_to_squad,
     effective_next_1_projection,
     generate_transfer_drafts,
+    owned_excluded_player_ids,
 )
 
 
@@ -375,17 +376,21 @@ def _compute_optimizer_output(
         raise ValueError("Unable to evaluate baseline squad plan.")
 
     evaluated: list[EvaluatedPlan] = []
-    hold_variant = _evaluate_standard_plan(
-        transfers=[],
-        squad_ids=current_squad_ids,
-        player_views=player_views,
-        preferred_team_ids=preferred_teams,
-        planning_horizon=planning_horizon,
-        chip_scenarios=standard_chip_scenarios,
-        free_transfers=free_transfers_assumed,
-        allow_hits=allow_hits,
-        max_hit=max_hit,
-    )
+    owned_excluded = owned_excluded_player_ids(current_squad_ids, excluded)
+    # Holding would keep excluded players, so only offer it when none are owned.
+    hold_variant = None
+    if not owned_excluded:
+        hold_variant = _evaluate_standard_plan(
+            transfers=[],
+            squad_ids=current_squad_ids,
+            player_views=player_views,
+            preferred_team_ids=preferred_teams,
+            planning_horizon=planning_horizon,
+            chip_scenarios=standard_chip_scenarios,
+            free_transfers=free_transfers_assumed,
+            allow_hits=allow_hits,
+            max_hit=max_hit,
+        )
     if hold_variant is not None:
         evaluated.append(hold_variant)
 
@@ -476,6 +481,14 @@ def _compute_optimizer_output(
         if wildcard_plan is not None:
             evaluated.append(wildcard_plan)
 
+    if not evaluated and owned_excluded:
+        names = ", ".join(
+            player_views[pid].player_name if pid in player_views else str(pid) for pid in owned_excluded
+        )
+        raise ValueError(
+            f"No valid plan sells every excluded player you own ({names}). "
+            "Allow hits, enable Wildcard/Free Hit, or remove some exclusions."
+        )
     if not evaluated:
         raise ValueError(
             f"No valid suggested squads found using the {AGE_MIN}-{AGE_MAX} age filter. "
@@ -961,6 +974,8 @@ def _validate_transfer_constraints(
         notes.append("Locked players cannot be transferred out.")
     if any(in_id in excluded_player_ids for in_id in in_ids):
         notes.append("Excluded players cannot be transferred in.")
+    if any(pid not in out_ids for pid in owned_excluded_player_ids(current_squad_ids, excluded_player_ids)):
+        notes.append("Excluded players in the current squad must be transferred out.")
     if any(player_views[in_id].team_id in banned_team_ids for in_id in in_ids if in_id in player_views):
         notes.append("Banned team players cannot be transferred in.")
     if any(in_id in current_set for in_id in in_ids):
